@@ -220,7 +220,7 @@ function fillTabs() {
         <article><h3>This engine</h3><p>4-cylinder PZEV FB25, factory rated at ${ENGINE.powerHp} hp and ${ENGINE.torqueLbFt} lb-ft. PZEV changes emissions hardware, and the published power stays the same.</p></article>
         <article><h3>Intake</h3><p>${ENGINE.aemPart} is shown by default. AEM’s chassis dyno on a 2017 Legacy 2.5L reported +${ENGINE.aemGainHp} hp at ${ENGINE.aemGainHpRpm} rpm and +${ENGINE.aemGainTq} lb-ft at ${ENGINE.aemGainTqRpm} rpm. Wheel gains vary by car.</p></article>
         <article><h3>Vehicle</h3><p>${ENGINE.transmission}, ${ENGINE.drivetrain}. EPA ${ENGINE.epa}. Base curb weight about ${ENGINE.curbWeightLb} lb. Instrumented 0–60 mph about ${ENGINE.zeroToSixty}.</p></article>
-        <article><h3>Model limits</h3><p>Piston motion uses bore, stroke, and a 130.5 mm model rod length. The castings, covers, intake, and accessories are drawn to look closer to the installed engine, but this is still a teaching model and not factory CAD.</p></article>
+        <article><h3>Model limits</h3><p>Piston motion uses bore, stroke, and a 130.5 mm model rod length. The castings, fasteners, pulleys, intake runners, and valvetrain are drawn as manufactured parts from the published dimensions. This is still a teaching model, and it is not Subaru factory CAD.</p></article>
       </div>
     </div>
   `;

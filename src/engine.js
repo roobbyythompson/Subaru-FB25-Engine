@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { CYLINDERS, MODEL_NOTES } from "./specs.js";
+import { beltRibbon, camLobe, casting, damper, helix, pulley } from "./geometry.js";
 
 const MM = 0.1;
 const BORE = 94 * MM;
@@ -94,6 +95,7 @@ function mat(color, extras = {}) {
     emissiveIntensity: extras.emissiveIntensity ?? 0,
     side: extras.side ?? THREE.DoubleSide,
     clipShadows: true,
+    envMapIntensity: extras.envMapIntensity ?? 1,
   });
   material.userData.xray = Boolean(extras.xray);
   return material;
@@ -151,9 +153,9 @@ export function createEngine() {
     iron: track(mat(0x5a534c, { metalness: 0.48, roughness: 0.52 })),
     steel: track(mat(0xc9cdc8, { metalness: 0.88, roughness: 0.2 })),
     darkSteel: track(mat(0x3c403e, { metalness: 0.72, roughness: 0.34 })),
-    cover: track(mat(0x1a1d1b, { map: plasticGrain, metalness: 0.12, roughness: 0.48, xray: true })),
-    plastic: track(mat(0x242824, { map: plasticGrain, metalness: 0.06, roughness: 0.58, xray: true })),
-    resin: track(mat(0x2c312c, { map: plasticGrain, metalness: 0.08, roughness: 0.46, xray: true })),
+    cover: track(mat(0x101210, { map: plasticGrain, metalness: 0.02, roughness: 0.86, envMapIntensity: 0.22, xray: true })),
+    plastic: track(mat(0x1a1c1a, { map: plasticGrain, metalness: 0.04, roughness: 0.72, envMapIntensity: 0.3, xray: true })),
+    resin: track(mat(0x1c1f1c, { map: plasticGrain, metalness: 0.05, roughness: 0.62, envMapIntensity: 0.3, xray: true })),
     rubber: track(mat(0x171717, { metalness: 0.02, roughness: 0.86 })),
     copper: track(mat(0xb87333, { metalness: 0.82, roughness: 0.28 })),
     brass: track(mat(0xb08d57, { metalness: 0.78, roughness: 0.32 })),
@@ -205,11 +207,22 @@ export function createEngine() {
 
   function bolt(material, length = 0.55) {
     const group = new THREE.Group();
-    const shank = mesh(new THREE.CylinderGeometry(0.16, 0.16, length, 8), material);
-    const head = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 6), material);
-    head.position.y = length * 0.5;
-    group.add(shank, head);
+    const shank = mesh(new THREE.CylinderGeometry(0.13, 0.13, length, 12), material);
+    const washer = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 16), material);
+    washer.position.y = length * 0.42;
+    const head = mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 6), material);
+    head.position.y = length * 0.54;
+    group.add(shank, washer, head);
     return group;
+  }
+
+  function boss(parent, material, radius, depth, position, axis = "z") {
+    const item = mesh(new THREE.CylinderGeometry(radius, radius * 1.08, depth, 18), material);
+    if (axis === "x") item.rotation.z = Math.PI / 2;
+    if (axis === "z") item.rotation.x = Math.PI / 2;
+    item.position.set(...position);
+    parent.add(item);
+    return item;
   }
 
   function addBoltRing(parent, material, count, radius, position, axis = "x") {
@@ -231,66 +244,96 @@ export function createEngine() {
 
   // Block, barrels, and open decks
   const block = new THREE.Group();
-  const crankcase = mesh(new THREE.BoxGeometry(15.2, 13.8, 32.4), palette.aluminum, "block");
-  crankcase.position.y = -0.2;
+  const crankcase = mesh(new THREE.CylinderGeometry(7.6, 7.9, 31.6, 48), palette.aluminum, "block");
+  crankcase.rotation.x = Math.PI / 2;
+  crankcase.position.y = -0.15;
   block.add(crankcase);
-  const belly = mesh(new THREE.BoxGeometry(12.4, 3.2, 28.6), palette.aluminumDark, "block");
-  belly.position.y = -7.4;
+  const caseWeb = mesh(casting(30.4, 12.4, 14.8, 1.4), palette.aluminum, "block");
+  caseWeb.rotation.y = Math.PI / 2;
+  caseWeb.position.y = 0.1;
+  block.add(caseWeb);
+  const belly = mesh(casting(11.6, 27.8, 3.4, 0.8), palette.aluminumDark, "block");
+  belly.rotation.x = Math.PI / 2;
+  belly.position.y = -7.15;
   block.add(belly);
-  const railTop = mesh(new THREE.BoxGeometry(15.6, 0.7, 32.8), palette.aluminumDark, "block");
-  railTop.position.y = 6.6;
+  const railTop = mesh(casting(14.6, 31.6, 0.85, 0.3), palette.aluminumDark, "block");
+  railTop.rotation.x = Math.PI / 2;
+  railTop.position.y = 6.35;
   block.add(railTop);
-  const seam = mesh(new THREE.BoxGeometry(15.5, 0.16, 32.6), palette.machined, "block");
-  seam.position.y = 0.15;
+  const seam = mesh(new THREE.BoxGeometry(15.1, 0.12, 31.8), palette.machined, "block");
+  seam.position.y = 0.05;
   block.add(seam);
 
   [-1, 1].forEach((bank) => {
-    const web = mesh(new THREE.BoxGeometry(4.6, 11.6, 30.2), palette.aluminum, "block");
-    web.position.set(bank * 8.6, 0.3, 0);
-    block.add(web);
+    const skirt = mesh(casting(29.4, 10.8, 4.8, 0.9), palette.aluminum, "block");
+    skirt.rotation.y = Math.PI / 2;
+    skirt.position.set(bank * 8.4, 0.15, 0);
+    block.add(skirt);
     [FRONT_Z, REAR_Z].forEach((z) => {
-      const barrel = mesh(new THREE.CylinderGeometry(BORE / 2 + 0.85, BORE / 2 + 1.05, 13.6, 36), palette.aluminum, "block");
+      const barrel = mesh(new THREE.CylinderGeometry(BORE / 2 + 1.15, BORE / 2 + 1.45, 12.8, 48), palette.aluminum, "block");
       barrel.rotation.z = Math.PI / 2;
-      barrel.position.set(bank * 13.4, 0.4, z);
+      barrel.position.set(bank * 13.1, 0.35, z);
       block.add(barrel);
-      const deck = mesh(new THREE.CylinderGeometry(BORE / 2 + 1.35, BORE / 2 + 1.35, 0.55, 36), palette.machined, "block");
+      const jacket = mesh(new THREE.TorusGeometry(BORE / 2 + 1.55, 0.28, 10, 36), palette.aluminumDark, "block");
+      jacket.rotation.y = Math.PI / 2;
+      jacket.position.set(bank * 18.4, 0.35, z);
+      block.add(jacket);
+      const deck = mesh(new THREE.CylinderGeometry(BORE / 2 + 1.85, BORE / 2 + 1.85, 0.42, 48), palette.machined, "block");
       deck.rotation.z = Math.PI / 2;
-      deck.position.set(bank * 19.7, 0.4, z);
+      deck.position.set(bank * 19.55, 0.35, z);
       block.add(deck);
-      const liner = mesh(new THREE.CylinderGeometry(BORE / 2, BORE / 2, 13.2, 36, 1, true), palette.iron, "liner");
+      const liner = mesh(new THREE.CylinderGeometry(BORE / 2, BORE / 2, 12.6, 48, 1, true), palette.iron, "liner");
       liner.rotation.z = Math.PI / 2;
-      liner.position.set(bank * 13.6, 0.4, z);
+      liner.position.set(bank * 13.4, 0.35, z);
       block.add(liner);
-      addBoltRing(block, palette.darkSteel, 6, BORE / 2 + 1.7, [bank * 19.95, 0.4, z], "x");
+      addBoltRing(block, palette.darkSteel, 6, BORE / 2 + 1.55, [bank * 19.85, 0.35, z], "x");
+      for (let i = 0; i < 6; i += 1) {
+        const angle = (i / 6) * Math.PI * 2 + 0.2;
+        boss(block, palette.aluminumDark, 0.42, 0.7, [bank * 19.35, 0.35 + Math.cos(angle) * (BORE / 2 + 1.55), z + Math.sin(angle) * (BORE / 2 + 1.55)], "x");
+      }
     });
-    for (let i = 0; i < 5; i += 1) {
-      const rib = mesh(new THREE.BoxGeometry(1.1, 8.4, 0.45), palette.aluminumDark, "block");
-      rib.position.set(bank * 7.4, -0.4, -12 + i * 6);
+    for (let i = 0; i < 6; i += 1) {
+      const rib = mesh(casting(1.15, 7.6, 0.38, 0.12), palette.aluminumDark, "block");
+      rib.position.set(bank * 7.55, -0.2, -12.5 + i * 5);
       block.add(rib);
     }
   });
 
   [14.2, 7.4, 0, -7.4, -14.2].forEach((z) => {
-    const cap = mesh(new THREE.BoxGeometry(7.4, 2.1, 2.4), palette.aluminumDark, "block");
-    cap.position.set(0, -6.3, z);
+    const cap = mesh(casting(7.6, 2.3, 2.5, 0.35), palette.aluminumDark, "block");
+    cap.position.set(0, -6.15, z);
     block.add(cap);
-    [-2.4, 2.4].forEach((x) => {
-      const fastener = bolt(palette.darkSteel, 0.7);
-      fastener.position.set(x, -7.3, z);
+    [-2.45, 2.45].forEach((x) => {
+      boss(block, palette.aluminum, 0.48, 0.55, [x, -7.05, z], "y");
+      const fastener = bolt(palette.darkSteel, 0.62);
+      fastener.position.set(x, -7.35, z);
       block.add(fastener);
     });
   });
+
+  const bell = mesh(new THREE.CylinderGeometry(9.4, 9.8, 1.5, 48), palette.aluminum, "block");
+  bell.rotation.x = Math.PI / 2;
+  bell.position.z = -16.6;
+  block.add(bell);
+  const bellFace = mesh(new THREE.CylinderGeometry(8.6, 8.6, 0.28, 48), palette.machined, "block");
+  bellFace.rotation.x = Math.PI / 2;
+  bellFace.position.z = -17.4;
+  block.add(bellFace);
+  addBoltRing(block, palette.darkSteel, 10, 8.7, [0, 0, -17.55], "z");
   remember(addLabeled(block, "block"), "block", "block", new THREE.Vector3(0, -2, 0));
 
   // Oil pan, drain, and filter
   const pan = new THREE.Group();
-  const panFlange = mesh(new THREE.BoxGeometry(14.6, 0.35, 26.5), palette.darkSteel, "oilPan");
+  const panFlange = mesh(casting(14.8, 27.2, 0.38, 0.4), palette.darkSteel, "oilPan");
+  panFlange.rotation.x = Math.PI / 2;
   pan.add(panFlange);
-  const panBody = mesh(new THREE.BoxGeometry(13.4, 2.6, 24.2), palette.darkSteel, "oilPan");
-  panBody.position.y = -1.35;
+  const panBody = mesh(casting(13.2, 24.6, 2.5, 0.7), palette.darkSteel, "oilPan");
+  panBody.rotation.x = Math.PI / 2;
+  panBody.position.y = -1.3;
   pan.add(panBody);
-  const sump = mesh(new THREE.BoxGeometry(8.4, 2.4, 11.2), palette.darkSteel, "oilPan");
-  sump.position.set(0, -3.3, -2.4);
+  const sump = mesh(casting(8.6, 11.4, 2.5, 0.8), palette.darkSteel, "oilPan");
+  sump.rotation.x = Math.PI / 2;
+  sump.position.set(0, -3.25, -2.4);
   pan.add(sump);
   const drain = mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.7, 10), palette.brass, "oilPan");
   drain.position.set(0, -4.5, -2.4);
@@ -305,10 +348,14 @@ export function createEngine() {
   remember(addLabeled(pan, "oilPan"), "oilPan", "block", new THREE.Vector3(0, -10, 0));
 
   const filter = new THREE.Group();
-  const filterCan = mesh(new THREE.CylinderGeometry(2.05, 2.05, 4.4, 24), palette.darkSteel, "oilFilter");
+  const filterCan = mesh(new THREE.CylinderGeometry(2.05, 2.15, 4.5, 32), palette.darkSteel, "oilFilter");
   filter.add(filterCan);
-  const filterHex = mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.45, 6), palette.steel, "oilFilter");
-  filterHex.position.y = -2.35;
+  const filterBand = mesh(new THREE.TorusGeometry(2.12, 0.08, 8, 28), palette.steel, "oilFilter");
+  filterBand.rotation.x = Math.PI / 2;
+  filterBand.position.y = 1.4;
+  filter.add(filterBand);
+  const filterHex = mesh(new THREE.CylinderGeometry(1.55, 1.7, 0.5, 6), palette.steel, "oilFilter");
+  filterHex.position.y = -2.4;
   filter.add(filterHex);
   filter.rotation.z = Math.PI / 2;
   filter.position.set(8.2, -6.8, 12.4);
@@ -386,10 +433,16 @@ export function createEngine() {
     remember(addLabeled(piston, "piston"), "piston", "internals", new THREE.Vector3(layout.bank * 8, 0, 0));
 
     const rod = new THREE.Group();
-    const beam = mesh(new THREE.BoxGeometry(ROD - 3.4, 1.35, 0.55), palette.steel, "rod");
+    const beam = mesh(casting(ROD - 3.6, 1.15, 0.42, 0.12), palette.steel, "rod");
     rod.add(beam);
-    const beamWeb = mesh(new THREE.BoxGeometry(ROD - 4.2, 0.45, 1.05), palette.aluminumDark, "rod");
+    const beamWeb = mesh(casting(ROD - 4.4, 0.38, 0.95, 0.08), palette.machined, "rod");
     rod.add(beamWeb);
+    [-1, 1].forEach((side) => {
+      const rodBolt = bolt(palette.darkSteel, 0.7);
+      rodBolt.rotation.z = Math.PI / 2;
+      rodBolt.position.set(-ROD / 2 + 0.55, side * 1.55, 0);
+      rod.add(rodBolt);
+    });
     const big = mesh(new THREE.TorusGeometry(2.55, 0.42, 10, 24), palette.aluminumDark, "rod");
     big.position.x = -ROD / 2 + 0.55;
     rod.add(big);
@@ -411,17 +464,26 @@ export function createEngine() {
   [-1, 1].forEach((bank) => {
     const headId = bank < 0 ? "headRight" : "headLeft";
     const head = new THREE.Group();
-    const casting = mesh(new THREE.BoxGeometry(6.4, 12.8, 26.2), palette.aluminum, headId);
-    head.add(casting);
-    const deckFace = mesh(new THREE.BoxGeometry(0.4, 12.2, 25.4), palette.machined, headId);
-    deckFace.position.x = bank * -3.15;
+    const headCasting = mesh(casting(26.4, 12.6, 6.6, 0.85), palette.aluminum, headId);
+    headCasting.rotation.y = Math.PI / 2;
+    head.add(headCasting);
+    const deckFace = mesh(new THREE.BoxGeometry(0.28, 12.0, 25.6), palette.machined, headId);
+    deckFace.position.x = bank * -3.28;
     head.add(deckFace);
-    const intakeDeck = mesh(new THREE.BoxGeometry(4.6, 1.3, 20.5), palette.aluminumDark, headId);
-    intakeDeck.position.set(bank * -0.4, 5.6, 0);
+    const intakeDeck = mesh(casting(4.8, 21.2, 1.15, 0.28), palette.machined, headId);
+    intakeDeck.rotation.x = Math.PI / 2;
+    intakeDeck.position.set(bank * -0.2, 5.85, 0);
     head.add(intakeDeck);
-    const exhaustDeck = mesh(new THREE.BoxGeometry(4.2, 1.2, 20.2), palette.aluminumDark, headId);
-    exhaustDeck.position.set(bank * -0.2, -5.5, 0);
+    const exhaustDeck = mesh(casting(4.4, 20.8, 1.05, 0.28), palette.machined, headId);
+    exhaustDeck.rotation.x = Math.PI / 2;
+    exhaustDeck.position.set(bank * -0.15, -5.7, 0);
     head.add(exhaustDeck);
+    ["intake", "exhaust"].forEach((kind) => {
+      const tunnel = mesh(new THREE.CylinderGeometry(1.55, 1.55, 24.2, 28), palette.aluminumDark, headId);
+      tunnel.rotation.x = Math.PI / 2;
+      tunnel.position.set(bank * 1.7, kind === "intake" ? 3.35 : -3.15, 0);
+      head.add(tunnel);
+    });
     [FRONT_Z, REAR_Z].forEach((z) => {
       const chamber = mesh(new THREE.CylinderGeometry(4.3, 4.5, 0.7, 28), palette.machined, headId);
       chamber.rotation.z = Math.PI / 2;
@@ -438,22 +500,30 @@ export function createEngine() {
     remember(addLabeled(head, headId), headId, "heads", new THREE.Vector3(bank * 12, 2, 0));
 
     const cover = new THREE.Group();
-    const coverBody = mesh(new RoundedBoxGeometry(2.6, 12.4, 24.6, 4, 0.38), palette.cover, "valveCover");
+    const coverBody = mesh(casting(24.2, 11.8, 2.35, 0.7), palette.cover, "valveCover");
+    coverBody.rotation.y = Math.PI / 2;
     cover.add(coverBody);
-    const coverLip = mesh(new RoundedBoxGeometry(2.9, 12.8, 25.1, 3, 0.28), palette.plastic, "valveCover");
-    coverLip.position.x = bank * -0.15;
+    const coverLip = mesh(casting(25.2, 12.6, 0.42, 0.35), palette.plastic, "valveCover");
+    coverLip.rotation.y = Math.PI / 2;
+    coverLip.position.x = bank * -1.15;
     cover.add(coverLip);
-    for (let i = 0; i < 6; i += 1) {
-      const rib = mesh(new THREE.BoxGeometry(0.35, 11.2, 0.38), palette.plastic, "valveCover");
-      rib.position.set(bank * 1.35, 0.1, -10 + i * 4);
+    const coverCap = mesh(new THREE.BoxGeometry(7.1, 0.75, 24.4), palette.cover, "valveCover");
+    coverCap.position.set(bank * -4.4, 6.35, 0);
+    cover.add(coverCap);
+    for (let i = 0; i < 7; i += 1) {
+      const rib = mesh(casting(0.28, 10.6, 0.32, 0.08), palette.plastic, "valveCover");
+      rib.position.set(bank * 1.2, 0.05, -10.5 + i * 3.5);
       cover.add(rib);
     }
-    for (let i = 0; i < 8; i += 1) {
-      const fastener = bolt(palette.steel, 0.4);
-      fastener.rotation.z = bank * -Math.PI / 2;
-      fastener.position.set(bank * 1.45, i < 4 ? 5.4 : -5.4, -9 + (i % 4) * 6);
-      cover.add(fastener);
-    }
+    [-5.6, 5.6].forEach((y) => {
+      [-10.4, -5.2, 0, 5.2, 10.4].forEach((z) => {
+        boss(cover, palette.plastic, 0.38, 0.42, [bank * 1.25, y, z], "x");
+        const fastener = bolt(palette.steel, 0.36);
+        fastener.rotation.z = bank * -Math.PI / 2;
+        fastener.position.set(bank * 1.55, y, z);
+        cover.add(fastener);
+      });
+    });
     if (bank > 0) {
       const filler = mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.7, 18), palette.plastic, "valveCover");
       filler.rotation.z = Math.PI / 2;
@@ -474,9 +544,8 @@ export function createEngine() {
       cam.add(shaft);
       [FRONT_Z, REAR_Z].forEach((z) => {
         [-1.45, 1.45].forEach((dz) => {
-          const lobe = mesh(new THREE.SphereGeometry(1.45, 16, 12), palette.darkSteel, kind === "intake" ? "camIntake" : "camExhaust");
-          lobe.scale.set(1, 1.28, 0.62);
-          lobe.position.set(0, 0.32, z + dz);
+          const lobe = mesh(camLobe(), palette.darkSteel, kind === "intake" ? "camIntake" : "camExhaust");
+          lobe.position.set(0, 0, z + dz);
           cam.add(lobe);
         });
         const journal = mesh(new THREE.CylinderGeometry(1.25, 1.25, 1.3, 16), palette.machined, kind === "intake" ? "camIntake" : "camExhaust");
@@ -512,7 +581,7 @@ export function createEngine() {
           headValve.rotation.z = Math.PI / 2;
           headValve.position.x = bank * -3.1;
           valve.add(headValve);
-          const spring = mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.5, 12), palette.copper, kind === "intake" ? "valveIntake" : "valveExhaust");
+          const spring = mesh(helix(0.58, 2.4, 7, 0.07), palette.copper, kind === "intake" ? "valveIntake" : "valveExhaust");
           spring.rotation.z = Math.PI / 2;
           spring.position.x = bank * 1.4;
           valve.add(spring);
@@ -561,44 +630,61 @@ export function createEngine() {
   // Timing cover and chains
   const timing = new THREE.Group();
   const coverShape = new THREE.Shape();
-  coverShape.moveTo(-13.6, -8.2);
-  coverShape.lineTo(13.6, -8.2);
-  coverShape.lineTo(15.2, -2.4);
-  coverShape.lineTo(14.4, 6.8);
-  coverShape.lineTo(8.2, 9.1);
-  coverShape.lineTo(-8.2, 9.1);
-  coverShape.lineTo(-14.4, 6.8);
-  coverShape.lineTo(-15.2, -2.4);
-  coverShape.closePath();
-  const coverPlate = mesh(new THREE.ExtrudeGeometry(coverShape, { depth: 1.35, bevelEnabled: true, bevelThickness: 0.18, bevelSize: 0.16, bevelSegments: 2 }), palette.aluminumDark, "timingCover");
-  coverPlate.position.z = -0.7;
+  coverShape.moveTo(-14.2, -8.6);
+  coverShape.lineTo(14.2, -8.6);
+  coverShape.quadraticCurveTo(16.2, -8.4, 16.4, -5.6);
+  coverShape.lineTo(16.6, 4.8);
+  coverShape.quadraticCurveTo(16.2, 8.4, 12.6, 9.4);
+  coverShape.lineTo(-12.6, 9.4);
+  coverShape.quadraticCurveTo(-16.2, 8.4, -16.6, 4.8);
+  coverShape.lineTo(-16.4, -5.6);
+  coverShape.quadraticCurveTo(-16.2, -8.4, -14.2, -8.6);
+  const coverPlate = mesh(
+    new THREE.ExtrudeGeometry(coverShape, { depth: 1.55, bevelEnabled: true, bevelThickness: 0.22, bevelSize: 0.2, bevelSegments: 3, curveSegments: 12 }),
+    palette.aluminum,
+    "timingCover",
+  );
+  coverPlate.position.z = -0.85;
   timing.add(coverPlate);
-  const coverBoss = mesh(new THREE.CylinderGeometry(5.6, 5.9, 1.15, 32), palette.aluminum, "timingCover");
+  const coverBoss = mesh(new THREE.CylinderGeometry(4.05, 4.35, 1.25, 48), palette.aluminumDark, "timingCover");
   coverBoss.rotation.x = Math.PI / 2;
-  coverBoss.position.z = 1.15;
+  coverBoss.position.z = 1.2;
   timing.add(coverBoss);
+  const seal = mesh(new THREE.TorusGeometry(2.15, 0.18, 10, 32), palette.rubber, "timingCover");
+  seal.position.z = 1.85;
+  timing.add(seal);
   [-1, 1].forEach((bank) => {
-    const camBoss = mesh(new THREE.CylinderGeometry(2.7, 2.85, 0.85, 22), palette.aluminum, "timingCover");
+    const camBoss = mesh(new THREE.CylinderGeometry(2.85, 3.05, 0.95, 32), palette.aluminumDark, "timingCover");
     camBoss.rotation.x = Math.PI / 2;
-    camBoss.position.set(bank * 10.6, 3.5, 1.05);
+    camBoss.position.set(bank * 10.8, 3.55, 1.15);
     timing.add(camBoss);
-    const rib = mesh(new THREE.BoxGeometry(0.45, 7.2, 0.35), palette.aluminum, "timingCover");
-    rib.position.set(bank * 6.4, 0.4, 0.85);
+    const rib = mesh(casting(0.42, 8.4, 0.32, 0.1), palette.aluminumDark, "timingCover");
+    rib.position.set(bank * 6.6, 0.2, 0.95);
     timing.add(rib);
+    const rib2 = mesh(casting(7.4, 0.38, 0.28, 0.08), palette.aluminumDark, "timingCover");
+    rib2.position.set(bank * 8.2, -2.4, 0.92);
+    timing.add(rib2);
   });
   [
-    [-12.4, -6.6],
-    [12.4, -6.6],
-    [-13.6, 1.2],
-    [13.6, 1.2],
-    [-11.2, 7.2],
-    [11.2, 7.2],
-    [-4.2, -7.2],
-    [4.2, -7.2],
+    [-13.2, -7.1],
+    [13.2, -7.1],
+    [-15.1, -2.2],
+    [15.1, -2.2],
+    [-15.2, 3.4],
+    [15.2, 3.4],
+    [-12.4, 8.0],
+    [12.4, 8.0],
+    [-5.4, -7.4],
+    [5.4, -7.4],
+    [-6.2, 8.2],
+    [6.2, 8.2],
+    [0, -7.6],
+    [0, 8.4],
   ].forEach(([x, y]) => {
-    const fastener = bolt(palette.steel, 0.38);
+    boss(timing, palette.aluminumDark, 0.48, 0.42, [x, y, 0.85], "z");
+    const fastener = bolt(palette.steel, 0.34);
     fastener.rotation.x = Math.PI / 2;
-    fastener.position.set(x, y, 0.95);
+    fastener.position.set(x, y, 1.15);
     timing.add(fastener);
   });
   timing.position.set(0, 0.3, 17.6);
@@ -615,87 +701,103 @@ export function createEngine() {
   });
 
   const balancer = new THREE.Group();
-  const damper = mesh(new THREE.CylinderGeometry(4.15, 4.15, 1.5, 36), palette.darkSteel, "balancer");
-  damper.rotation.x = Math.PI / 2;
-  balancer.add(damper);
-  const pulleyGroove = mesh(new THREE.CylinderGeometry(4.55, 4.55, 1.35, 36), palette.steel, "balancer");
-  pulleyGroove.rotation.x = Math.PI / 2;
-  pulleyGroove.position.z = 1.15;
-  balancer.add(pulleyGroove);
-  const groove = mesh(new THREE.TorusGeometry(4.55, 0.16, 8, 36), palette.darkSteel, "balancer");
-  groove.position.z = 1.15;
-  balancer.add(groove);
-  balancer.position.set(0, 0, 20.4);
+  const damperMesh = mesh(damper(), palette.darkSteel, "balancer");
+  damperMesh.rotation.x = Math.PI / 2;
+  balancer.add(damperMesh);
+  const hubBolt = mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.35, 6), palette.steel, "balancer");
+  hubBolt.rotation.x = Math.PI / 2;
+  hubBolt.position.z = 1.05;
+  balancer.add(hubBolt);
+  balancer.position.set(0, 0, 20.6);
   remember(addLabeled(balancer, "balancer"), "balancer", "accessories", new THREE.Vector3(0, 0, 12));
 
-  const idler = mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.9, 24), palette.steel, "balancer");
+  const idler = mesh(pulley(1.85, 0.95, 5), palette.steel, "balancer");
   idler.rotation.x = Math.PI / 2;
-  idler.position.set(-6.2, 2.6, 21.5);
+  idler.position.set(-6.2, 2.6, 21.7);
   remember(idler, "balancer", "accessories", new THREE.Vector3(-3, 2, 8));
-  const tensioner = mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.9, 24), palette.darkSteel, "balancer");
+  const tensioner = mesh(pulley(1.7, 0.95, 5), palette.darkSteel, "balancer");
   tensioner.rotation.x = Math.PI / 2;
-  tensioner.position.set(-10.4, 4.5, 21.5);
+  tensioner.position.set(-10.4, 4.5, 21.7);
   remember(tensioner, "balancer", "accessories", new THREE.Vector3(-4, 3, 8));
 
   const belt = new THREE.Group();
   const beltCurve = new THREE.CatmullRomCurve3(
     [
-      [0.0, 4.95, 21.72],
-      [-5.4, 7.2, 21.72],
-      [-11.0, 9.1, 21.72],
-      [-14.2, 9.4, 21.72],
-      [-16.6, 7.0, 21.72],
-      [-14.2, 4.55, 21.72],
-      [-12.2, 5.8, 21.72],
-      [-10.4, 6.2, 21.72],
-      [-8.5, 4.6, 21.72],
-      [-6.2, 4.45, 21.72],
-      [-4.25, 2.6, 21.72],
-      [-6.2, 0.7, 21.72],
-      [-8.4, -0.7, 21.72],
-      [-10.6, -3.6, 21.72],
-      [-8.0, -6.2, 21.72],
-      [-3.6, -5.7, 21.72],
-      [0.0, -4.95, 21.72],
-      [3.6, -3.4, 21.72],
-      [7.8, -6.4, 21.72],
-      [12.2, -6.9, 21.72],
-      [14.4, -6.8, 21.72],
-      [17.2, -4.0, 21.72],
-      [14.4, -1.15, 21.72],
-      [9.4, -0.4, 21.72],
-      [5.0, 1.1, 21.72],
-      [3.5, 3.45, 21.72],
+      [0.0, 5.45, 21.85],
+      [-2.1, 5.05, 21.85],
+      [-3.7, 3.85, 21.85],
+      [-7.4, 6.4, 21.85],
+      [-12.2, 8.8, 21.85],
+      [-14.2, 9.35, 21.85],
+      [-16.55, 7.0, 21.85],
+      [-14.2, 4.65, 21.85],
+      [-12.3, 5.9, 21.85],
+      [-10.4, 6.35, 21.85],
+      [-8.55, 4.7, 21.85],
+      [-6.2, 4.6, 21.85],
+      [-4.15, 2.6, 21.85],
+      [-6.2, 0.6, 21.85],
+      [-8.3, -0.9, 21.85],
+      [-10.6, -3.6, 21.85],
+      [-8.0, -6.2, 21.85],
+      [-4.6, -5.5, 21.85],
+      [-3.55, -3.7, 21.85],
+      [0.0, -5.15, 21.85],
+      [3.55, -3.7, 21.85],
+      [8.2, -6.6, 21.85],
+      [12.3, -6.9, 21.85],
+      [14.4, -6.85, 21.85],
+      [17.25, -4.0, 21.85],
+      [14.4, -1.15, 21.85],
+      [9.2, -0.2, 21.85],
+      [5.15, 0.4, 21.85],
+      [3.7, 3.85, 21.85],
+      [2.1, 5.05, 21.85],
     ].map((point) => new THREE.Vector3(...point)),
     true,
     "centripetal",
   );
-  belt.add(mesh(new THREE.TubeGeometry(beltCurve, 160, 0.28, 8, true), palette.rubber, "balancer"));
+  belt.add(mesh(beltRibbon(beltCurve, 0.72, 0.16), palette.rubber, "balancer"));
   remember(addLabeled(belt, "balancer"), "balancer", "accessories", new THREE.Vector3(0, 0, 8));
 
   // Intake manifold, throttle, and both air cleaners
   const intake = new THREE.Group();
-  const plenum = mesh(new RoundedBoxGeometry(15.4, 4.6, 15.2, 4, 0.7), palette.resin, "intakeManifold");
-  plenum.position.y = 1.4;
+  const plenum = mesh(casting(13.2, 15.6, 4.6, 1.8), palette.resin, "intakeManifold");
+  plenum.rotation.x = Math.PI / 2;
+  plenum.position.y = 1.7;
   intake.add(plenum);
-  const plenumCap = mesh(new RoundedBoxGeometry(13.6, 1.1, 13.4, 3, 0.28), palette.plastic, "intakeManifold");
-  plenumCap.position.y = 4.1;
+  const plenumCap = mesh(casting(10.4, 12.6, 1.35, 0.7), palette.plastic, "intakeManifold");
+  plenumCap.rotation.x = Math.PI / 2;
+  plenumCap.position.y = 4.15;
   intake.add(plenumCap);
+  const plenumNose = mesh(new THREE.CylinderGeometry(2.7, 3.1, 3.4, 28), palette.resin, "intakeManifold");
+  plenumNose.rotation.x = Math.PI / 2;
+  plenumNose.position.set(0, 1.5, 8.4);
+  intake.add(plenumNose);
+  for (let i = 0; i < 5; i += 1) {
+    const rib = mesh(casting(12.4, 0.22, 0.28, 0.06), palette.plastic, "intakeManifold");
+    rib.position.set(0, 4.45, -5.2 + i * 2.6);
+    intake.add(rib);
+  }
   [-1, 1].forEach((bank) => {
     [FRONT_Z, REAR_Z].forEach((z) => {
       intake.add(
         tube(
           [
-            [bank * 6.2, 1.6, z * 0.45],
-            [bank * 10.2, 2.2, z * 0.8],
-            [bank * 14.6, 2.6, z],
+            [bank * 4.8, 2.8, z * 0.28],
+            [bank * 8.2, 4.6, z * 0.62],
+            [bank * 12.4, 3.4, z],
+            [bank * 16.2, 1.4, z],
           ],
-          1.45,
+          1.55,
           palette.resin,
           "intakeManifold",
-          18,
+          22,
         ),
       );
+      const runnerFlange = mesh(casting(0.35, 3.4, 3.6, 0.3), palette.plastic, "intakeManifold");
+      runnerFlange.position.set(bank * 16.1, 1.1, z);
+      intake.add(runnerFlange);
       const tgv = mesh(new THREE.CylinderGeometry(1.75, 1.75, 1.15, 16), palette.darkSteel, "tgv");
       tgv.rotation.z = Math.PI / 2;
       tgv.position.set(bank * 15.4, 3.1, z);
@@ -713,12 +815,22 @@ export function createEngine() {
   remember(addLabeled(intake, "intakeManifold"), "intakeManifold", "intake", new THREE.Vector3(0, 12, 0));
 
   const throttle = new THREE.Group();
-  const throttleBody = mesh(new THREE.CylinderGeometry(2.35, 2.45, 3.4, 24), palette.aluminum, "throttle");
+  const throttleBody = mesh(new THREE.CylinderGeometry(2.45, 2.55, 3.2, 36), palette.aluminum, "throttle");
   throttleBody.rotation.x = Math.PI / 2;
   throttle.add(throttleBody);
-  const throttleMotor = mesh(new THREE.BoxGeometry(2.2, 2.4, 2.6), palette.plastic, "throttle");
-  throttleMotor.position.set(3.1, 0.2, 0);
+  const throttleBore = mesh(new THREE.CylinderGeometry(1.85, 1.85, 3.35, 32, 1, true), palette.machined, "throttle");
+  throttleBore.rotation.x = Math.PI / 2;
+  throttle.add(throttleBore);
+  const throttleFlange = mesh(new THREE.CylinderGeometry(3.05, 3.05, 0.28, 32), palette.machined, "throttle");
+  throttleFlange.rotation.x = Math.PI / 2;
+  throttleFlange.position.z = -1.7;
+  throttle.add(throttleFlange);
+  const throttleMotor = mesh(casting(2.3, 2.5, 2.4, 0.3), palette.plastic, "throttle");
+  throttleMotor.position.set(3.3, 0.15, 0.2);
   throttle.add(throttleMotor);
+  const throttleConnector = mesh(casting(1.1, 0.8, 1.3, 0.12), palette.plastic, "throttle");
+  throttleConnector.position.set(3.3, 1.6, 0.2);
+  throttle.add(throttleConnector);
   throttle.position.set(0, 11.4, 9.6);
   remember(addLabeled(throttle, "throttle"), "throttle", "intake", new THREE.Vector3(0, 6, 8));
 
@@ -744,36 +856,52 @@ export function createEngine() {
   remember(addLabeled(stock, "stockAirbox"), "stockAirbox", "intake", new THREE.Vector3(-8, 8, 10));
 
   const aem = new THREE.Group();
-  const shield = mesh(new THREE.BoxGeometry(11.4, 9.2, 0.7), palette.aluminumDark, "aemIntake");
-  shield.position.set(0.2, 0.1, -6.4);
+  const shield = mesh(casting(10.6, 8.4, 0.45, 0.4), palette.plastic, "aemIntake");
+  shield.position.set(-1.4, -0.4, -6.2);
   aem.add(shield);
-  const cone = mesh(new THREE.CylinderGeometry(3.15, 4.15, 7.4, 28), palette.filter, "aemIntake");
+  const cone = mesh(new THREE.CylinderGeometry(3.15, 3.7, 7.2, 36), palette.filter, "aemIntake");
   cone.rotation.x = Math.PI / 2;
-  cone.position.set(0, 0, -1.6);
+  cone.position.set(-0.4, -4.4, 2.4);
   aem.add(cone);
-  const coneCap = mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.35, 24), palette.darkSteel, "aemIntake");
+  const coneCap = mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.38, 28), palette.plastic, "aemIntake");
   coneCap.rotation.x = Math.PI / 2;
-  coneCap.position.set(0, 0, -5.4);
+  coneCap.position.set(-0.4, -4.4, 6.1);
   aem.add(coneCap);
+  const filterNeck = mesh(new THREE.CylinderGeometry(2.2, 2.45, 1.5, 28), palette.rubber, "aemIntake");
+  filterNeck.rotation.x = Math.PI / 2;
+  filterNeck.position.set(-0.4, -4.1, -1.4);
+  aem.add(filterNeck);
   aem.add(
     tube(
       [
-        [0.1, -0.15, 2.1],
-        [1.6, -0.4, 0.2],
-        [4.2, -0.8, -3.6],
-        [7.4, -1.15, -6.8],
-        [9.5, -1.25, -8.5],
+        [-0.3, -3.8, -2.2],
+        [1.2, -1.2, -4.2],
+        [4.4, 1.6, -5.8],
+        [8.2, 2.8, -6.4],
+        [11.4, 2.9, -5.7],
+        [12.6, 2.8, -7.4],
+        [12.6, 2.8, -8.2],
       ],
-      2.05,
-      palette.machined,
+      2.2,
+      palette.rubber,
       "aemIntake",
-      28,
+      40,
     ),
   );
-  const maf = mesh(new THREE.BoxGeometry(2.5, 1.7, 1.9), palette.plastic, "maf");
-  maf.position.set(3.4, -0.7, -2.2);
+  [
+    [[-0.3, -3.6, -2.0], "z"],
+    [[6.2, 2.4, -6.2], "x"],
+    [[12.3, 2.8, -5.3], "z"],
+  ].forEach(([point, axis]) => {
+    const clamp = mesh(new THREE.TorusGeometry(2.32, 0.11, 8, 24), palette.steel, "aemIntake");
+    if (axis === "x") clamp.rotation.y = Math.PI / 2;
+    clamp.position.set(...point);
+    aem.add(clamp);
+  });
+  const maf = mesh(casting(2.2, 1.6, 1.8, 0.2), palette.plastic, "maf");
+  maf.position.set(5.0, 2.2, -5.8);
   aem.add(maf);
-  aem.position.set(-9.6, 12.7, 18.2);
+  aem.position.set(-12.6, 8.6, 16.6);
   remember(addLabeled(aem, "aemIntake"), "aemIntake", "intake", new THREE.Vector3(-8, 8, 10));
 
   const stockMaf = mesh(new THREE.BoxGeometry(2.2, 1.5, 1.6), palette.plastic, "maf");
@@ -840,12 +968,16 @@ export function createEngine() {
 
   // Cooling, hoses, and belt-driven accessories
   const pump = new THREE.Group();
-  const pumpBody = mesh(new THREE.CylinderGeometry(3.3, 3.5, 2.2, 22), palette.aluminum, "waterPump");
+  const pumpBody = mesh(new THREE.CylinderGeometry(3.15, 3.55, 2.4, 36), palette.aluminum, "waterPump");
   pumpBody.rotation.x = Math.PI / 2;
   pump.add(pumpBody);
-  const pumpPulley = mesh(new THREE.CylinderGeometry(2.4, 2.4, 1.1, 20), palette.darkSteel, "waterPump");
+  const pumpFlange = mesh(new THREE.CylinderGeometry(3.9, 3.9, 0.32, 32), palette.aluminumDark, "waterPump");
+  pumpFlange.rotation.x = Math.PI / 2;
+  pumpFlange.position.z = -1.15;
+  pump.add(pumpFlange);
+  const pumpPulley = mesh(pulley(2.45, 1.05, 6), palette.darkSteel, "waterPump");
   pumpPulley.rotation.x = Math.PI / 2;
-  pumpPulley.position.z = 1.5;
+  pumpPulley.position.z = 1.65;
   pump.add(pumpPulley);
   pump.position.set(-8.0, -3.6, 19.7);
   remember(addLabeled(pump, "waterPump"), "waterPump", "accessories", new THREE.Vector3(-6, -2, 8));
@@ -881,31 +1013,45 @@ export function createEngine() {
   remember(lowerHose, "thermostat", "accessories", new THREE.Vector3(4, -4, 0));
 
   const alternator = new THREE.Group();
-  const altBody = mesh(new THREE.CylinderGeometry(3.45, 3.45, 5.6, 28), palette.aluminum, "alternator");
+  const altBody = mesh(new THREE.CylinderGeometry(3.35, 3.45, 5.8, 40), palette.aluminum, "alternator");
   altBody.rotation.x = Math.PI / 2;
   alternator.add(altBody);
-  for (let i = 0; i < 10; i += 1) {
-    const fin = mesh(new THREE.BoxGeometry(0.22, 0.55, 4.4), palette.aluminumDark, "alternator");
-    const angle = (i / 10) * Math.PI * 2;
-    fin.position.set(Math.cos(angle) * 3.05, Math.sin(angle) * 3.05, 0);
+  const altRear = mesh(new THREE.CylinderGeometry(2.7, 3.2, 1.3, 32), palette.aluminumDark, "alternator");
+  altRear.rotation.x = Math.PI / 2;
+  altRear.position.z = -3.2;
+  alternator.add(altRear);
+  for (let i = 0; i < 16; i += 1) {
+    const fin = mesh(new THREE.BoxGeometry(0.16, 0.62, 4.6), palette.aluminumDark, "alternator");
+    const angle = (i / 16) * Math.PI * 2;
+    fin.position.set(Math.cos(angle) * 3.15, Math.sin(angle) * 3.15, 0);
     fin.rotation.z = angle;
     alternator.add(fin);
   }
-  const altPulley = mesh(new THREE.CylinderGeometry(2.15, 2.15, 1.15, 22), palette.darkSteel, "alternator");
+  const altPulley = mesh(pulley(2.2, 1.15, 6), palette.darkSteel, "alternator");
   altPulley.rotation.x = Math.PI / 2;
-  altPulley.position.z = 3.15;
+  altPulley.position.z = 3.35;
   alternator.add(altPulley);
+  const altPlug = mesh(casting(1.3, 0.9, 1.5, 0.12), palette.plastic, "alternator");
+  altPlug.position.set(0, 3.5, -2.4);
+  alternator.add(altPlug);
   alternator.position.set(-14.2, 7.0, 18.2);
   remember(addLabeled(alternator, "alternator"), "alternator", "accessories", new THREE.Vector3(-10, 6, 6));
 
   const compressor = new THREE.Group();
-  const compBody = mesh(new THREE.CylinderGeometry(3.55, 3.55, 6.4, 26), palette.aluminumDark, "compressor");
+  const compBody = mesh(new THREE.CylinderGeometry(3.45, 3.65, 6.6, 40), palette.aluminum, "compressor");
   compBody.rotation.x = Math.PI / 2;
   compressor.add(compBody);
-  const clutch = mesh(new THREE.CylinderGeometry(2.55, 2.55, 1.15, 22), palette.darkSteel, "compressor");
+  const compRear = mesh(casting(4.2, 3.4, 1.6, 0.4), palette.aluminumDark, "compressor");
+  compRear.position.z = -3.6;
+  compressor.add(compRear);
+  const clutch = mesh(pulley(2.7, 1.2, 6), palette.darkSteel, "compressor");
   clutch.rotation.x = Math.PI / 2;
-  clutch.position.z = 3.5;
+  clutch.position.z = 3.7;
   compressor.add(clutch);
+  const clutchFace = mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.28, 28), palette.steel, "compressor");
+  clutchFace.rotation.x = Math.PI / 2;
+  clutchFace.position.z = 4.4;
+  compressor.add(clutchFace);
   compressor.position.set(14.4, -4.0, 17.9);
   remember(addLabeled(compressor, "compressor"), "compressor", "accessories", new THREE.Vector3(10, -4, 6));
 
@@ -1077,6 +1223,20 @@ export function createEngine() {
       return { ...cyl, phase, stroke: strokeName(phase), firing: phase < 24 };
     });
   }
+
+  root.traverse((child) => {
+    if (!child.isMesh || !child.geometry) return;
+    child.geometry.computeBoundingSphere();
+    if (!child.geometry.boundingSphere || child.geometry.boundingSphere.radius < 0.7) return;
+    const edges = new THREE.EdgesGeometry(child.geometry, 32);
+    const line = new THREE.LineSegments(
+      edges,
+      new THREE.LineBasicMaterial({ color: 0x141614, transparent: true, opacity: 0.42 }),
+    );
+    line.userData.partId = child.userData.partId;
+    materials.push(line.material);
+    child.add(line);
+  });
 
   setIntake("aem");
   update(0);

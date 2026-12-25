@@ -4,7 +4,9 @@ Interactive teaching model of the 2.5-liter FB25 in a 2017 Subaru Legacy 2.5i. T
 
 Published viewer: https://roobbyythompson.github.io/Subaru-FB25-Engine/
 
-This is a detailed teaching model built from published service dimensions (bore, stroke, layout, and valvetrain arrangement). It is not factory CAD and it is not a substitute for the Subaru service manual.
+The installed AEM 21-856C intake is modeled from the car: a red filter low on the left front, and a black intake tube running back to the throttle body.
+
+This is a dimensioned teaching model built from published service dimensions (bore, stroke, layout, and valvetrain arrangement). The castings, fasteners, pulleys, and intake runners are drawn as manufactured parts. It is not Subaru factory CAD and it is not a substitute for the Subaru service manual.
 
 ## Run
 
