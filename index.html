@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2017 Legacy FB25 Engine Viewer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">2017 Subaru Legacy 2.5i · PZEV</p>
+          <h1>FB25 engine viewer</h1>
+        </div>
+        <div class="top-stats" id="top-stats"></div>
+      </header>
+
+      <main class="workspace">
+        <aside class="panel controls" aria-label="View controls">
+          <section>
+            <h2>View</h2>
+            <div class="btn-grid" id="view-modes"></div>
+          </section>
+          <section>
+            <h2>Camera</h2>
+            <div class="btn-grid" id="camera-presets"></div>
+          </section>
+          <section>
+            <h2>Motion</h2>
+            <label class="field">
+              <span>Engine speed <strong id="rpm-value">675 rpm</strong></span>
+              <input id="rpm" type="range" min="0" max="6000" step="25" value="675" />
+            </label>
+            <div class="btn-row">
+              <button type="button" id="run-toggle">Pause</button>
+              <button type="button" id="step-cycle">Step 90°</button>
+            </div>
+            <label class="field">
+              <span>Explode <strong id="explode-value">0%</strong></span>
+              <input id="explode" type="range" min="0" max="100" value="0" />
+            </label>
+            <label class="field">
+              <span>Cutaway <strong id="clip-value">Off</strong></span>
+              <input id="clip" type="range" min="0" max="100" value="0" />
+            </label>
+          </section>
+          <section>
+            <h2>Intake on this car</h2>
+            <div class="btn-row">
+              <button type="button" data-intake="aem" class="active">AEM 21-856C</button>
+              <button type="button" data-intake="stock">Stock air box</button>
+            </div>
+          </section>
+          <section>
+            <h2>Layers</h2>
+            <div class="layer-list" id="layers"></div>
+          </section>
+        </aside>
+
+        <section class="stage" aria-label="Engine model">
+          <canvas id="viewport"></canvas>
+          <div class="stage-hud">
+            <p id="cycle-readout">Crank 0° · cycle —</p>
+            <p id="hover-readout">Drag to orbit · scroll to zoom · click a part</p>
+          </div>
+          <ol class="firing" id="firing"></ol>
+        </section>
+
+        <aside class="panel inspector" aria-label="Part inspector">
+          <section>
+            <h2>Selected part</h2>
+            <div id="part-detail">
+              <p class="muted">Click any part on the engine to read its role, location, and service notes.</p>
+            </div>
+          </section>
+          <section>
+            <h2>Parts</h2>
+            <input id="part-search" type="search" placeholder="Find a part" />
+            <div class="part-tree" id="part-tree"></div>
+          </section>
+        </aside>
+      </main>
+
+      <section class="data-deck">
+        <div class="tabs" role="tablist" aria-label="Engine data">
+          <button type="button" class="tab active" data-tab="specs">Specifications</button>
+          <button type="button" class="tab" data-tab="layout">Layout and firing</button>
+          <button type="button" class="tab" data-tab="systems">Systems</button>
+          <button type="button" class="tab" data-tab="service">Service</button>
+          <button type="button" class="tab" data-tab="car">This car</button>
+        </div>
+        <div class="tab-panels" id="tab-panels"></div>
+      </section>
+
+      <p class="disclaimer">
+        Geometric teaching model using published 2017 Legacy FB25 dimensions. Not factory CAD. Confirm any repair figure in the Subaru service manual.
+      </p>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
