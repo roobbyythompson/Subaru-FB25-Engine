@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createEngine } from "./engine.js";
 import { CYLINDERS, ENGINE, PARTS, SERVICE, SYSTEMS, VALVE_TIMING } from "./specs.js";
 import "./style.css";
@@ -8,15 +9,22 @@ const canvas = document.querySelector("#viewport");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.localClippingEnabled = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0e100e);
-scene.fog = new THREE.Fog(0x0e100e, 90, 180);
+scene.background = new THREE.Color(0x121412);
+scene.fog = new THREE.Fog(0x121412, 110, 210);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+pmrem.dispose();
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
-camera.position.set(58, 30, 62);
+camera.position.set(48, 24, 52);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -24,18 +32,34 @@ controls.target.set(0, 1, 0);
 controls.maxDistance = 180;
 controls.minDistance = 24;
 
-scene.add(new THREE.HemisphereLight(0xf2efe6, 0x2a3028, 0.85));
-const key = new THREE.DirectionalLight(0xfff4df, 1.35);
-key.position.set(30, 40, 24);
+scene.add(new THREE.HemisphereLight(0xf4f0e6, 0x2c312c, 0.42));
+const key = new THREE.DirectionalLight(0xfff1dc, 1.55);
+key.position.set(28, 42, 22);
 key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.near = 4;
+key.shadow.camera.far = 140;
+key.shadow.camera.left = -40;
+key.shadow.camera.right = 40;
+key.shadow.camera.top = 40;
+key.shadow.camera.bottom = -40;
+key.shadow.bias = -0.0004;
 scene.add(key);
-const fill = new THREE.DirectionalLight(0x9eb0c4, 0.35);
-fill.position.set(-28, 12, -18);
+const fill = new THREE.DirectionalLight(0xb7c4d2, 0.42);
+fill.position.set(-26, 14, -16);
 scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffe2c4, 0.28);
+rim.position.set(8, 10, -36);
+scene.add(rim);
 
-const grid = new THREE.GridHelper(120, 24, 0x2c332c, 0x1b201b);
-grid.position.y = -16;
-scene.add(grid);
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(70, 64),
+  new THREE.MeshStandardMaterial({ color: 0x1a1d1a, roughness: 0.92, metalness: 0.04 }),
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -16.2;
+floor.receiveShadow = true;
+scene.add(floor);
 
 const engine = createEngine();
 scene.add(engine.root);
@@ -55,7 +79,7 @@ const state = {
 };
 
 const presets = {
-  iso: [58, 30, 62],
+  iso: [48, 24, 52],
   front: [0, 8, 78],
   rear: [0, 8, -78],
   left: [82, 10, 0],
@@ -196,7 +220,7 @@ function fillTabs() {
         <article><h3>This engine</h3><p>4-cylinder PZEV FB25, factory rated at ${ENGINE.powerHp} hp and ${ENGINE.torqueLbFt} lb-ft. PZEV changes emissions hardware, and the published power stays the same.</p></article>
         <article><h3>Intake</h3><p>${ENGINE.aemPart} is shown by default. AEM’s chassis dyno on a 2017 Legacy 2.5L reported +${ENGINE.aemGainHp} hp at ${ENGINE.aemGainHpRpm} rpm and +${ENGINE.aemGainTq} lb-ft at ${ENGINE.aemGainTqRpm} rpm. Wheel gains vary by car.</p></article>
         <article><h3>Vehicle</h3><p>${ENGINE.transmission}, ${ENGINE.drivetrain}. EPA ${ENGINE.epa}. Base curb weight about ${ENGINE.curbWeightLb} lb. Instrumented 0–60 mph about ${ENGINE.zeroToSixty}.</p></article>
-        <article><h3>Model limits</h3><p>Piston motion uses bore, stroke, and a 130.5 mm model rod length. The shape is a teaching model, so castings, fasteners, and hose routing are simplified.</p></article>
+        <article><h3>Model limits</h3><p>Piston motion uses bore, stroke, and a 130.5 mm model rod length. The castings, covers, intake, and accessories are drawn to look closer to the installed engine, but this is still a teaching model and not factory CAD.</p></article>
       </div>
     </div>
   `;
@@ -217,7 +241,7 @@ function applyMode(mode) {
     state.xray = true;
     explode.value = "0";
   } else if (mode === "internals") {
-    state.xray = false;
+    state.xray = true;
     explode.value = "18";
     ["covers", "heads", "intake", "exhaust", "accessories", "timing"].forEach((layer) => {
       const box = document.querySelector(`[data-layer="${layer}"]`);
