@@ -86,9 +86,9 @@ const presets = {
   right: [-82, 10, 0],
   top: [0, 88, 0.1],
   bottom: [0, -78, 8],
-  intake: [-48, 24, 42],
-  joint: [16, 14, 22],
-  shield: [-62, 14, 34],
+  intake: [-54, 26, 48],
+  joint: [26, 17, 34],
+  shield: [-68, 8, 46],
   throat: [0, 13.4, 24],
 };
 
@@ -112,7 +112,7 @@ const requestedView = new URLSearchParams(location.search).get("view");
 if (requestedView && presets[requestedView]) {
   setCamera(requestedView);
   if (requestedView === "joint" || requestedView === "throat") controls.target.set(0, 11.4, 12.2);
-  if (requestedView === "shield") controls.target.set(-45.4, 4, 16.2);
+  if (requestedView === "shield") controls.target.set(-38.6, 8.2, 17.4);
   if (requestedView === "intake") controls.target.set(-16, 12, 14);
   controls.update();
 }
