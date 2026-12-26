@@ -354,10 +354,13 @@ export const PARTS = {
   aemIntake: {
     name: "AEM cold air intake",
     group: "Intake",
-    summary: "AEM 21-856C for the 2017–2019 Legacy 2.5L. The Dryflow filter stays in the stock air-box space behind a heat shield. The tube rises, extends out along the fender side, then merges into the throttle body.",
+    summary: "AEM 21-856C for the 2017–2019 Legacy 2.5L. The Dryflow 21-2027DK filter sits in the stock air-box space under the formed 20-8640 heat shield. The gunmetal mandrel-bent tube 2-1592-1C rises through the shield, runs above the engine, and seats in the hump coupler on the throttle body.",
     details: [
       ["Part", "AEM 21-856C"],
-      ["Filter", "Dryflow 21-2027DK, oil-free"],
+      ["Tube", "2-1592-1C, gunmetal powder-coated aluminum"],
+      ["Heat shield", "20-8640, with edge trim and rubber mount"],
+      ["Filter", "Dryflow 21-2027DK, 7 in tall, 6.25 in base, 5.25 in top, oil-free"],
+      ["Coupler", "Hump hose 08185, 2.75 in × 2.5 in"],
       ["AEM dyno", "+5.8 hp at 5,800 rpm, +5.4 lb-ft at 4,100 rpm"],
       ["Test car", "2017 Legacy 2.5L, chassis dyno"],
       ["Emissions", "Not legal for sale or use in California"],

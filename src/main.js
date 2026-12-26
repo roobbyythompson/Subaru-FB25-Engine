@@ -24,7 +24,7 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 pmrem.dispose();
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
-camera.position.set(48, 24, 52);
+camera.position.set(64, 28, 70);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -79,13 +79,17 @@ const state = {
 };
 
 const presets = {
-  iso: [48, 24, 52],
-  front: [0, 8, 78],
+  iso: [64, 28, 70],
+  front: [0, 10, 98],
   rear: [0, 8, -78],
   left: [82, 10, 0],
   right: [-82, 10, 0],
   top: [0, 88, 0.1],
   bottom: [0, -78, 8],
+  intake: [-48, 24, 42],
+  joint: [16, 14, 22],
+  shield: [-62, 14, 34],
+  throat: [0, 13.4, 24],
 };
 
 function resize() {
@@ -103,6 +107,17 @@ function setCamera(name) {
   controls.target.set(0, 1, 0);
   controls.update();
 }
+
+const requestedView = new URLSearchParams(location.search).get("view");
+if (requestedView && presets[requestedView]) {
+  setCamera(requestedView);
+  if (requestedView === "joint" || requestedView === "throat") controls.target.set(0, 11.4, 12.2);
+  if (requestedView === "shield") controls.target.set(-45.4, 4, 16.2);
+  if (requestedView === "intake") controls.target.set(-16, 12, 14);
+  controls.update();
+}
+const requestedIntake = new URLSearchParams(location.search).get("intake");
+if (requestedIntake) engine.setIntake(requestedIntake);
 
 function fillTopStats() {
   document.querySelector("#top-stats").innerHTML = [
